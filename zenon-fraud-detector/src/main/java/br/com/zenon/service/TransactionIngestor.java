@@ -14,25 +14,31 @@ import java.util.List;
 public class TransactionIngestor {
 
     public List<Transaction> ingest(String filePath) {
+        return ingest(filePath, Integer.MAX_VALUE);
+    }
+
+    public List<Transaction> ingest(String filePath, int maxLines) {
         List<Transaction> transactions = new ArrayList<>();
         int validCount = 0;
         int errorCount = 0;
 
         try (BufferedReader reader = new BufferedReader(new FileReader(filePath))) {
             String line;
-            boolean headerRead = false;
+            boolean headerSkipped = false;
+            int dataLinesRead = 0;
 
-            while ((line = reader.readLine()) != null) {
-                if (!headerRead) {
-                    headerRead = true;
-                    if (line.toLowerCase().contains("step")) {
-                        continue;
-                    }
-                }
-
-                if (line.isBlank()) {
+            while ((line = reader.readLine()) != null && dataLinesRead < maxLines) {
+                if (!headerSkipped && isHeaderLine(line)) {
+                    headerSkipped = true;
                     continue;
                 }
+                headerSkipped = true;
+
+                if (line.trim().isEmpty()) {
+                    continue;
+                }
+
+                dataLinesRead++;
 
                 try {
                     String[] columns = parseCsvLine(line);
@@ -45,7 +51,7 @@ public class TransactionIngestor {
                 }
             }
         } catch (IOException e) {
-            System.err.println("Erro: " + e.getClass().getName() + ": " + e.getMessage());
+            System.err.println("Erro de IO: " + e.getClass().getName() + ": " + e.getMessage());
         }
 
         System.out.println("Transacoes validas: " + validCount + " | Erros: " + errorCount);
@@ -57,17 +63,15 @@ public class TransactionIngestor {
         TransactionType type = TransactionType.valueOf(columns[1].trim().toUpperCase());
         BigDecimal amount = new BigDecimal(columns[2].trim());
 
-        Customer origin = new Customer(
-                columns[3].trim(),
-                new BigDecimal(columns[4].trim()),
-                new BigDecimal(columns[5].trim())
-        );
+        String nameOrig = columns[3].trim();
+        BigDecimal oldBalanceOrig = new BigDecimal(columns[4].trim());
+        BigDecimal newBalanceOrig = new BigDecimal(columns[5].trim());
+        Customer origin = new Customer(nameOrig, oldBalanceOrig, newBalanceOrig);
 
-        Customer destination = new Customer(
-                columns[6].trim(),
-                new BigDecimal(columns[7].trim()),
-                new BigDecimal(columns[8].trim())
-        );
+        String nameDest = columns[6].trim();
+        BigDecimal oldBalanceDest = new BigDecimal(columns[7].trim());
+        BigDecimal newBalanceDest = new BigDecimal(columns[8].trim());
+        Customer destination = new Customer(nameDest, oldBalanceDest, newBalanceDest);
 
         boolean isFraud = "1".equals(columns[9].trim());
         boolean isFlaggedFraud = "1".equals(columns[10].trim());
@@ -76,37 +80,37 @@ public class TransactionIngestor {
     }
 
     private String[] parseCsvLine(String line) {
-        List<String> fields = new ArrayList<>();
+        List<String> tokens = new ArrayList<>();
         StringBuilder current = new StringBuilder();
         boolean inQuotes = false;
 
         for (int i = 0; i < line.length(); i++) {
             char c = line.charAt(i);
 
-            if (inQuotes) {
-                if (c == '"') {
-                    if (i + 1 < line.length() && line.charAt(i + 1) == '"') {
-                        current.append('"');
-                        i++;
-                    } else {
-                        inQuotes = false;
-                    }
+            if (c == '"') {
+                if (inQuotes && i + 1 < line.length() && line.charAt(i + 1) == '"') {
+                    current.append('"');
+                    i++;
                 } else {
-                    current.append(c);
+                    inQuotes = !inQuotes;
                 }
+            } else if (c == ',' && !inQuotes) {
+                tokens.add(current.toString());
+                current.setLength(0);
             } else {
-                if (c == '"') {
-                    inQuotes = true;
-                } else if (c == ',') {
-                    fields.add(current.toString());
-                    current.setLength(0);
-                } else {
-                    current.append(c);
-                }
+                current.append(c);
             }
         }
 
-        fields.add(current.toString());
-        return fields.toArray(new String[0]);
+        tokens.add(current.toString());
+        return tokens.toArray(new String[0]);
+    }
+
+    private boolean isHeaderLine(String line) {
+        if (line == null || line.isEmpty()) {
+            return false;
+        }
+        String[] columns = parseCsvLine(line);
+        return columns.length > 0 && columns[0].trim().equalsIgnoreCase("step");
     }
 }
