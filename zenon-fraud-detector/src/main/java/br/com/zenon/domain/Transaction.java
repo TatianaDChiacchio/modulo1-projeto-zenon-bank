@@ -13,4 +13,25 @@ public record Transaction(
         boolean isFraud,
         boolean isFlaggedFraud
 ) {
+    public Transaction {
+        if (step < 1) {
+            throw new IllegalArgumentException("step should be positive: " + step);
+        }
+        if (type == null) {
+            throw new IllegalArgumentException("type should not be null");
+        }
+        if (amount == null) {
+            throw new IllegalArgumentException("amount should not be null");
+        }
+        if (amount.signum() < 0) {
+            throw new IllegalArgumentException("amount should be positive: " + amount);
+        }
+        if (origin == null) {
+            throw new IllegalArgumentException("origin should not be null");
+        }
+        if (destination == null) {
+            throw new IllegalArgumentException("destination should not be null");
+        }
+    }
+
 }

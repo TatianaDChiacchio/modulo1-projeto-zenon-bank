@@ -13,71 +13,70 @@ import java.util.List;
 
 public class TransactionIngestor {
 
-    private static final int MAX_LINES = 1000;
-
     public List<Transaction> ingest(String filePath) {
         List<Transaction> transactions = new ArrayList<>();
+        int validCount = 0;
+        int errorCount = 0;
 
         try (BufferedReader reader = new BufferedReader(new FileReader(filePath))) {
             String line;
-            int ingested = 0;
+            boolean headerRead = false;
 
             while ((line = reader.readLine()) != null) {
-                if (isHeaderLine(line)) {
+                if (!headerRead) {
+                    headerRead = true;
+                    if (line.toLowerCase().contains("step")) {
+                        continue;
+                    }
+                }
+
+                if (line.isBlank()) {
                     continue;
                 }
 
-                if (ingested >= MAX_LINES) {
-                    break;
+                try {
+                    String[] columns = parseCsvLine(line);
+                    Transaction transaction = parseTransaction(columns);
+                    transactions.add(transaction);
+                    validCount++;
+                } catch (Exception e) {
+                    errorCount++;
+                    System.err.println("Erro: " + line + " | " + e.getClass().getName() + ": " + e.getMessage());
                 }
-
-                String[] columns = parseCsvLine(line);
-                Transaction transaction = parseTransaction(columns);
-                transactions.add(transaction);
-                ingested++;
             }
-
-            System.out.println("Ingested " + transactions.size() + " transactions from " + filePath);
-            return transactions;
         } catch (IOException e) {
-            e.printStackTrace();
-            return new ArrayList<>();
+            System.err.println("Erro: " + e.getClass().getName() + ": " + e.getMessage());
         }
+
+        System.out.println("Transacoes validas: " + validCount + " | Erros: " + errorCount);
+        return transactions;
     }
 
     private Transaction parseTransaction(String[] columns) {
         int step = Integer.parseInt(columns[0].trim());
-        TransactionType type = TransactionType.valueOf(columns[1].trim());
+        TransactionType type = TransactionType.valueOf(columns[1].trim().toUpperCase());
         BigDecimal amount = new BigDecimal(columns[2].trim());
 
-        Customer origin = parseCustomer(columns[3], columns[4], columns[5]);
-        Customer dest = parseCustomer(columns[6], columns[7], columns[8]);
+        Customer origin = new Customer(
+                columns[3].trim(),
+                new BigDecimal(columns[4].trim()),
+                new BigDecimal(columns[5].trim())
+        );
+
+        Customer destination = new Customer(
+                columns[6].trim(),
+                new BigDecimal(columns[7].trim()),
+                new BigDecimal(columns[8].trim())
+        );
 
         boolean isFraud = "1".equals(columns[9].trim());
         boolean isFlaggedFraud = "1".equals(columns[10].trim());
 
-        return new Transaction(step, type, amount, origin, dest, isFraud, isFlaggedFraud);
-    }
-
-    private Customer parseCustomer(String name, String oldBalance, String newBalance) {
-        return new Customer(
-                name.trim(),
-                new BigDecimal(oldBalance.trim()),
-                new BigDecimal(newBalance.trim())
-        );
-    }
-
-    private boolean isHeaderLine(String line) {
-        if (line == null) {
-            return false;
-        }
-
-        String[] columns = parseCsvLine(line);
-        return columns.length > 0 && "step".equals(columns[0].trim());
+        return new Transaction(step, type, amount, origin, destination, isFraud, isFlaggedFraud);
     }
 
     private String[] parseCsvLine(String line) {
-        List<String> tokens = new ArrayList<>();
+        List<String> fields = new ArrayList<>();
         StringBuilder current = new StringBuilder();
         boolean inQuotes = false;
 
@@ -99,7 +98,7 @@ public class TransactionIngestor {
                 if (c == '"') {
                     inQuotes = true;
                 } else if (c == ',') {
-                    tokens.add(current.toString());
+                    fields.add(current.toString());
                     current.setLength(0);
                 } else {
                     current.append(c);
@@ -107,7 +106,7 @@ public class TransactionIngestor {
             }
         }
 
-        tokens.add(current.toString());
-        return tokens.toArray(new String[0]);
+        fields.add(current.toString());
+        return fields.toArray(new String[0]);
     }
 }
