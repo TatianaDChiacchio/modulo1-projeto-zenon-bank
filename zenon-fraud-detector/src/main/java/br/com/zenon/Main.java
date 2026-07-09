@@ -1,11 +1,8 @@
 package br.com.zenon;
 
-import br.com.zenon.domain.Customer;
 import br.com.zenon.domain.Transaction;
-import br.com.zenon.domain.enums.TransactionType;
 import br.com.zenon.service.TransactionIngestor;
 
-import java.math.BigDecimal;
 
 import java.util.List;
 
