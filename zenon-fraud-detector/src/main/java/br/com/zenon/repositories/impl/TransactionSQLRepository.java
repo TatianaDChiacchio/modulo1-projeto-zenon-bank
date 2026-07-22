@@ -111,4 +111,49 @@ public class TransactionSQLRepository implements TransactionRepository {
         boolean isFlaggedFraud = rs.getBoolean("is_flagged_fraud");
         return new Transaction(step, type, amount, origin, recipient, isFraud, isFlaggedFraud);
     }
+
+    public void deleteAll() {
+        try (Connection conn = getConnection();
+             Statement stmt = conn.createStatement()) {
+            stmt.execute("TRUNCATE TABLE TRANSACTIONS");
+        } catch (SQLException e) {
+            System.err.println("Erro ao truncar: " + e.getMessage());
+        }
+    }
+
+    public long count() {
+        String sql = "SELECT COUNT(*) FROM TRANSACTIONS";
+        try (Connection conn = getConnection();
+             Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery(sql)) {
+            if (rs.next()) return rs.getLong(1);
+        } catch (SQLException e) {
+            System.err.println("Erro no count: " + e.getMessage());
+        }
+        return 0;
+    }
+
+    public long fraudCount() {
+        String sql = "SELECT COUNT(*) FROM TRANSACTIONS WHERE is_fraud = 1";
+        try (Connection conn = getConnection();
+             Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery(sql)) {
+            if (rs.next()) return rs.getLong(1);
+        } catch (SQLException e) {
+            System.err.println("Erro no fraudCount: " + e.getMessage());
+        }
+        return 0;
+    }
+
+    public BigDecimal totalAmount() {
+        String sql = "SELECT SUM(amount) FROM TRANSACTIONS";
+        try (Connection conn = getConnection();
+             Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery(sql)) {
+            if (rs.next()) return rs.getBigDecimal(1);
+        } catch (SQLException e) {
+            System.err.println("Erro no totalAmount: " + e.getMessage());
+        }
+        return BigDecimal.ZERO;
+    }
 }
