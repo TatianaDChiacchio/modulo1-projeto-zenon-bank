@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
 public class TransactionIngestor {
 
@@ -21,11 +22,12 @@ public class TransactionIngestor {
         List<Transaction> transactions = new ArrayList<>();
         int errorCount = 0;
 
-        try {
-            List<String> lines = Files.readAllLines(Path.of(filePath));
+        try (Stream<String> lines = Files.lines(Path.of(filePath))) {
+            List<String> lineList = lines.skip(1)
+                    .limit(maxLines)
+                    .toList();
 
-            for (int i = 1; i < lines.size() && transactions.size() < maxLines; i++) {
-                String line = lines.get(i);
+            for (String line : lineList) {
                 try {
                     Transaction transaction = parseLine(line);
                     transactions.add(transaction);
